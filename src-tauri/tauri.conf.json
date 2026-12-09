@@ -1,0 +1,18 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "BAAQ-TODO",
+  "version": "0.4.1",
+  "identifier": "com.baaq.todo",
+  "build": { "frontendDist": "../dist", "devUrl": "http://127.0.0.1:5173", "beforeDevCommand": "node node_modules/vite/bin/vite.js --port 5173 --strictPort" },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": { "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost; img-src 'self' data:" }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": ["../assets/baaq-todo.ico"],
+    "windows": { "webviewInstallMode": { "type": "downloadBootstrapper", "silent": true }, "nsis": { "displayLanguageSelector": false, "languages": ["Korean"], "installerIcon": "../assets/baaq-todo.ico" } }
+  }
+}

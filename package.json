@@ -1,0 +1,62 @@
+{
+  "name": "baaq-sticky-todo",
+  "version": "0.4.1",
+  "description": "Local desktop sticky notes for your daily tasks",
+  "author": "BAAQ",
+  "private": true,
+  "main": "src/main/index.cjs",
+  "scripts": {
+    "dev": "node scripts/tauri.cjs dev",
+    "start": "node scripts/tauri.cjs dev",
+    "build:ui": "vite build",
+    "build": "node scripts/tauri.cjs build",
+    "test": "node --test tests/*.test.cjs",
+    "build:electron": "vite build && electron-builder --win --x64",
+    "dev:electron": "node scripts/dev.cjs",
+    "start:electron": "electron .",
+    "test:rust": "node scripts/rust-test.cjs"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0",
+    "electron": "^42.0.0",
+    "electron-builder": "^26.0.12",
+    "vite": "^7.0.0"
+  },
+  "overrides": {
+    "tar": "^8.0.2",
+    "minimatch": "^11.0.10"
+  },
+  "build": {
+    "appId": "com.baaq.stickytodo",
+    "productName": "BAAQ-TODO",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "src/main/**/*",
+      "src/preload/**/*",
+      "assets/**/*",
+      "dist/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "portable",
+        "nsis"
+      ],
+      "icon": "assets/baaq-todo.ico",
+      "signAndEditExecutable": true
+    },
+    "portable": {
+      "artifactName": "BAAQ-TODO-${version}-Portable.exe"
+    },
+    "nsis": {
+      "artifactName": "BAAQ-TODO-${version}-Setup.exe",
+      "installerIcon": "assets/baaq-todo.ico",
+      "uninstallerIcon": "assets/baaq-todo.ico",
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true
+    }
+  }
+}

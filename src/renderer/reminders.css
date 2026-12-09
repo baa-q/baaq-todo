@@ -1,0 +1,22 @@
+.reminder-button{width:25px;height:25px;flex:0 0 25px;color:var(--muted)}
+.due-badge{font-size:10px;line-height:1.6;color:var(--muted);margin-top:4px;letter-spacing:0}
+.due-badge.overdue{color:#a34036}
+body[data-color=slate] .due-badge.overdue{color:#ffb7a7}
+.reminder-dialog{width:min(350px,calc(100vw - 24px));max-height:calc(100vh - 24px);padding:20px;border:1px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink);box-shadow:0 15px 60px #0005;overflow:auto}
+.reminder-dialog::backdrop{background:#17201888}
+.reminder-dialog h2{font-size:19px;margin:0 0 8px}
+.reminder-task{font-size:12px;line-height:1.6;margin:0 0 16px;overflow-wrap:anywhere;color:var(--muted)}
+.reminder-datetime{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:10px}
+.reminder-datetime label{font-size:12px;min-width:0}
+.reminder-datetime input{display:block;width:100%;min-width:0;padding:8px 5px;margin-top:6px;background:#ffffffb0;color:#26362c;border:1px solid var(--line);border-radius:5px;font-size:12px}
+.reminder-options{margin:17px 0 12px;padding:10px;border:1px solid var(--line);border-radius:6px;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.reminder-options legend{font-size:12px;padding:0 5px}
+.reminder-options label{display:flex;align-items:center;gap:6px;font-size:12px;white-space:nowrap}
+.reminder-options input{accent-color:var(--accent)}
+.reminder-help{font-size:11px;color:var(--muted);line-height:1.7;margin:8px 0}
+.reminder-error{font-size:11px;line-height:1.6;min-height:0;color:var(--ink)}
+.reminder-controls{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:5px;margin-top:14px}
+.reminder-controls button{font-size:11px;padding:7px 8px;border:1px solid var(--line)}
+.reminder-controls .primary{background:var(--ink);color:var(--paper)}
+
+.task-actions{max-width:100%;flex-wrap:wrap;gap:3px}.task-actions .reminder-action{white-space:nowrap;padding:4px 7px;font-weight:600}
