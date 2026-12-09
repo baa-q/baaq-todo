@@ -2,6 +2,8 @@
 
 포스트잇처럼 사용하는 Windows 로컬 TODO 앱. v0.4부터 Tauri 2 + Rust + SQLite와 Windows WebView2를 사용합니다. 화면은 기존 Vite + Vanilla JS/CSS를 유지합니다.
 
+[웹 사용 매뉴얼](https://baa-q.github.io/baaq-todo/) · [Windows 다운로드](https://github.com/baa-q/baaq-todo/releases/tag/v0.4.1)
+
 ## 실행
 
 `release/BAAQ-TODO-0.4.1-Portable.exe`는 무설치 실행 파일입니다. `BAAQ-TODO-0.4.1-Setup.exe`는 설치 프로그램입니다. 이전 버전이 실행 중이라면 트레이 메뉴에서 종료한 뒤 새 버전을 실행하세요.
