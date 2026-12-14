@@ -4,6 +4,7 @@ import './reminders.css';
 import './context-menu.css';
 import { openContextMenu, closeContextMenu } from './context-menu.js';
 const api = window.sticky;
+const supportsRecurrence=Boolean(window.__TAURI__);
 const query = new URLSearchParams(location.search);
 const noteId = query.get('note');
 const historyMode = query.get('view') === 'history';
@@ -63,6 +64,57 @@ function reminderDialog(task) {
   dialog.addEventListener('close',()=>{dialog.remove();editing=false;refresh().catch(()=>{});},{once:true});
   dialog.showModal();date.focus();
 }
+function recurrenceDialog(task) {
+  if(editing)return;editing=true;
+  const existing=recurrenceFor(task.id);
+  const old=existing?JSON.parse(existing.rule):{};
+  const dialog=el('dialog','reminder-dialog recurrence-dialog'),form=el('form');
+  form.append(el('h2','','주기 설정'),el('p','reminder-task',task.title));
+  const fields=el('div','recurrence-grid');
+  function field(label,control) {const wrap=el('label','',label);control.setAttribute('aria-label',label);wrap.append(control);fields.append(wrap);return wrap;}
+  function select(name,items,value) {
+    const control=el('select');for(const [key,label] of items)control.append(new Option(label,key));
+    control.value=String(value??items[0][0]);return [control,field(name,control)];
+  }
+  const [kind]=select('반복 주기',[['daily','매일'],['weekly','매주'],['monthly','매월'],['quarterly','분기마다']],old.kind??'weekly');
+  const time=el('input');time.type='time';time.value=old.time??'09:00';time.required=true;field('생성 시간',time);
+  const [month,monthField]=select('분기의 몇 번째 달',[[1,'첫째 달'],[2,'둘째 달'],[3,'셋째 달']],old.month||1);
+  const [mode,modeField]=select('날짜 선택 방식',[['day','매월 같은 날짜'],['ordinal','몇 번째 요일']],old.mode||'day');
+  const [day,dayField]=select('날짜',Array.from({length:31},(_,i)=>[i+1,(i+1)+'일']),old.day||1);
+  const [ordinal,ordinalField]=select('순서',Array.from({length:5},(_,i)=>[i+1,(i+1)+'번째']),old.ordinal||1);
+  const [weekday,weekdayField]=select('요일',['월','화','수','목','금','토','일'].map((d,i)=>[i,d+'요일']),old.weekday??0);
+  form.append(fields);
+  const preview=el('div','recurrence-preview');preview.setAttribute('aria-live','polite');form.append(preview);
+  form.append(el('p','reminder-help','PC 시간 기준입니다. 없는 날짜나 요일은 건너뜁니다. 앱을 트레이에 켜두면 예정 시간에 카드가 생겨요.'));
+  const error=el('p','reminder-error');error.setAttribute('role','alert');form.append(error);
+  const controls=el('div','reminder-controls'),save=el('button','primary','저장');save.type='submit';
+  const remove=button('주기 해제',async()=>{try{await call('recurrence:remove',{id:task.id});dialog.close();}catch(e){error.textContent=e.message;}});
+  if(existing)controls.append(remove);
+  controls.append(button('취소',()=>dialog.close()),save);form.append(controls);
+  function rule(){return {kind:kind.value,time:time.value,weekday:+weekday.value,month:+month.value,mode:mode.value,day:+day.value,ordinal:+ordinal.value};}
+  let request=0;
+  async function update(){
+    const monthly=kind.value==='monthly'||kind.value==='quarterly';
+    monthField.hidden=kind.value!=='quarterly';modeField.hidden=!monthly;dayField.hidden=!monthly||mode.value!=='day';
+    ordinalField.hidden=!monthly||mode.value!=='ordinal';weekdayField.hidden=kind.value!=='weekly'&&ordinalField.hidden;
+    const id=++request;save.disabled=true;
+    try{
+      const res=await api.call('recurrence:preview',{id:task.id,rule:rule()});
+      if(id!==request)return;
+      if(!res.ok){preview.textContent=res.error;return;}
+      const {nextAt,title}=res.value;
+      preview.replaceChildren(el('strong','','다음 생성 · '+new Date(nextAt).toLocaleString('ko-KR')),el('div','',title));
+      save.disabled=false;
+    }catch(e){if(id===request)preview.textContent=e.message;}
+  }
+  fields.addEventListener('change',update);
+  form.onsubmit=async e=>{e.preventDefault();if(save.disabled)return;save.disabled=true;error.textContent='';
+    try{await call('recurrence:save',{id:task.id,rule:rule()});dialog.close();}catch(e){error.textContent=e.message;save.disabled=false;}
+  };
+  dialog.append(form);document.body.append(dialog);
+  dialog.addEventListener('close',()=>{request++;dialog.remove();editing=false;refresh().catch(()=>{});},{once:true});
+  dialog.showModal();update();kind.focus();
+}
 function editTask(task,row) {
   if(editing)return;editing=true;
   const form=el('form','editor'),input=el('input');input.value=task.title;input.maxLength=1000;input.setAttribute('aria-label','업무 수정');
@@ -72,6 +124,15 @@ function editTask(task,row) {
   form.onsubmit=async e=>{e.preventDefault();if(save.disabled)return;save.disabled=true;cancel.disabled=true;try{await call('task:edit',{id:task.id,title:input.value});editing=false;await refresh();}catch{input.focus();}finally{save.disabled=false;cancel.disabled=false;}};
   input.onkeydown=e=>{if(e.key==='Escape'){editing=false;render();}};
 }
+function recurrenceFor(id){return state.recurrences?.find(r=>r.source_id===id);}
+function fontControl(){
+  const control=el('select','font-size-select');
+  control.setAttribute('aria-label','글씨 크기');control.title='글씨 크기';
+  for(const [value,label] of [['x-small','매우 작게'],['small','작게'],['normal','보통'],['large','크게'],['x-large','매우 크게']])control.append(new Option(label,value));
+  control.value=state.fontSize??'normal';
+  control.onchange=async()=>{try{await call('preferences:font',{size:control.value});await refresh();}catch{control.value=state.fontSize??'normal';}};
+  return control;
+}
 function taskRow(task, inHistory=false) {
   const row=el('div',`task${task.completed_at?' done':''}`);row.dataset.id=task.id;
   row.tabIndex=0;
@@ -80,6 +141,7 @@ function taskRow(task, inHistory=false) {
     e.stopPropagation();
     const items=[
       {label:task.completed_at?'알림 설정 (완료 취소 후)':'알림 설정',disabled:Boolean(task.completed_at),action:()=>reminderDialog(task)},
+      ...(supportsRecurrence&&(!task.completed_at||recurrenceFor(task.id))?[{label:"주기 설정",action:()=>recurrenceDialog(task)}]:[]),
       {label:'업무 수정',action:()=>editTask(task,row)},
       {label:'제목 복사',action:()=>copyTasks([task])},
       {label:task.completed_at?'완료 취소':'완료',action:()=>run('task:complete',{id:task.id,done:!task.completed_at})},
@@ -99,8 +161,11 @@ function taskRow(task, inHistory=false) {
     const badge=el('div',`due-badge${!task.completed_at&&Date.parse(task.due_at)<Date.now()?' overdue':''}`,`◷ ${new Date(task.due_at).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})}${task.completed_at?' · 알림 중지':''}`);
     label.append(badge);
   }
+  const recurring=recurrenceFor(task.id);
+  if(recurring){const next=new Date(recurring.next_at).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});label.append(el('div','recurrence-badge','↻ 다음 '+next));}
   const actions=el('div','task-actions');
   if(!task.completed_at){const alarm=button('알림 설정',()=>reminderDialog(task));alarm.classList.add('reminder-action');if(task.due_at)alarm.classList.add('active');actions.append(alarm);}
+  if(supportsRecurrence&&(!task.completed_at||recurring)){const cycle=button('주기 설정',()=>recurrenceDialog(task));cycle.className='recurrence-action';actions.append(cycle);}
   actions.append(button('수정',()=>editTask(task,row)),button('삭제',async()=>{if(await confirmDelete())run('task:delete',{id:task.id});}));
   row.append(check,label);
   row.append(actions);
@@ -140,6 +205,7 @@ function renderNote() {
   const tasks=state.tasks.filter(t=>t.note_id===noteId),pending=tasks.filter(t=>!t.completed_at),today=tasks.filter(t=>t.completed_at&&localDay(t.completed_at)===localDay(new Date()));
   const shell=el('main','shell');const bar=el('header','bar');bar.append(el('span','brand','BAAQ-TODO'));
   const tools=el('div','tools');const pin=button(note.pinned?'고정 해제':'항상 위에 표시',()=>run('note:update',{id:noteId,patch:{pinned:!note.pinned}}),'pin');pin.classList.toggle('active',Boolean(note.pinned));pin.setAttribute('aria-pressed',String(Boolean(note.pinned)));
+  if(supportsRecurrence)tools.append(fontControl());
   tools.append(pin,button('색상 변경',()=>{paletteOpen=!paletteOpen;render();},'palette'),button('포스트잇 숨기기',()=>run('window:hide'),'close'));bar.append(tools);shell.append(bar);
   if(paletteOpen){
     const palette=el('div','palette');palette.setAttribute('role','group');palette.setAttribute('aria-label','메모 색상');
@@ -160,6 +226,7 @@ function renderHistory() {
   document.body.dataset.color='sand';const main=el('main','history');main.append(el('div','eyebrow','YOUR DAILY PROGRESS'),el('h1','','차곡차곡, 해낸 일'),el('p','intro','완료한 업무를 돌아보고, 필요하면 다시 할 일로 되돌리세요.'));
   const controls=el('div','history-controls');const date=el('input');date.type='date';date.value=filterDate;date.setAttribute('aria-label','완료 날짜');date.onchange=()=>{filterDate=date.value;render();};const find=el('input');find.id='history-search';find.type='search';find.placeholder='완료한 업무 검색';find.value=search;find.setAttribute('aria-label','완료 업무 검색');find.oninput=()=>{search=find.value;render();};controls.append(date,find,button('전체',()=>{filterDate='';search='';render();}));main.append(controls);
   const tasks=state.tasks.filter(t=>t.completed_at&&(!filterDate||localDay(t.completed_at)===filterDate)&&t.title.toLocaleLowerCase().includes(search.toLocaleLowerCase())).sort((a,b)=>b.completed_at.localeCompare(a.completed_at));
+  if(supportsRecurrence)controls.append(fontControl());
   controls.append(copyButton('목록 복사',tasks));
   main.append(el('p','copy-help','업무 제목만 한 줄씩 복사합니다. 날짜·검색 조건을 적용하거나 날짜별 복사를 이용하세요.'));
   let day;for(const task of tasks){const current=localDay(task.completed_at);if(current!==day){day=current;const heading=el('div','date-label');heading.append(el('span','',`${day} · ${new Date(task.completed_at).toLocaleDateString('ko-KR',{weekday:'long'})}`),copyButton(`${day} 목록 복사`,tasks.filter(t=>localDay(t.completed_at)===current)));main.append(heading);}main.append(taskRow(task,true));}
@@ -169,13 +236,65 @@ function renderHistory() {
 function render() {
   if(!state||editing)return;
   closeContextMenu();
+  document.body.dataset.fontSize=state.fontSize??"normal";
   const active=document.activeElement, id=active?.id, value=active?.value, start=active?.selectionStart, end=active?.selectionEnd;
   const scroll=document.querySelector('.content')?.scrollTop;
   historyMode?renderHistory():renderNote();
   if(id){const next=document.getElementById(id);if(next){next.value=value;next.focus();if(start!==null&&start!==undefined)try{next.setSelectionRange(start,end);}catch{}}}
   if(scroll!==undefined&&document.querySelector('.content'))document.querySelector('.content').scrollTop=scroll;
 }
-async function refresh(){const version=++refreshVersion;const next=await call('state');if(version!==refreshVersion)return;state=next;render();}
+function maybeShowMissed(){
+  if(editing||historyMode||!supportsRecurrence||!state.notes.some(n=>n.id===noteId&&n.kind==='today'))return;
+  const count=state.missed?.count??0,through=state.missed?.through??0;
+  if(!count)return;
+  editing=true;
+  const dialog=el('dialog','reminder-dialog missed-dialog');
+  document.body.append(dialog);
+  dialog.addEventListener('close',()=>{dialog.remove();editing=false;refresh().catch(()=>{});},{once:true});
+  dialog.addEventListener('cancel',e=>e.preventDefault());
+  function heading(title,desc){
+    const body=el('div');body.append(el('h2','',title),el('p','reminder-task',desc));dialog.replaceChildren(body);
+    const error=el('p','reminder-error');error.setAttribute('role','alert');
+    const controls=el('div','reminder-controls');
+    return {body,error,controls};
+  }
+  async function resolve(kind,ids,error){
+    const controls=[...dialog.querySelectorAll('button')];controls.forEach(b=>b.disabled=true);
+    try{
+      const made=await call('recurrence:missed-resolve',{kind,ids,through});dialog.close();
+      if(made)toast('업무 '+made+'건을 만들었습니다.');
+    }catch(e){error.textContent=e.message;controls.forEach(b=>b.disabled=false);}
+  }
+  function initial(){
+    const {body,error,controls}=heading('놓친 반복 업무','앱을 사용하지 않는 동안 예정 시간이 지난 업무가 있어요.');
+    const all=button('다 만들기('+count+'건)',()=>resolve('all',[],error));all.classList.add('primary');
+    const select=button('선택하기',async()=>{
+      select.disabled=true;error.textContent='';
+      try{
+        const rows=await call('recurrence:missed-list',{through});
+        if(!dialog.open)return;
+        if(!rows.length){dialog.close();return;}
+        checklist(rows);
+      }catch(e){error.textContent=e.message;select.disabled=false;}
+    });
+    controls.append(all,select,button('건너뛰기',()=>resolve('skip',[],error)));body.append(error,controls);
+  }
+  function checklist(rows){
+    const {body,error,controls}=heading('만들 업무 선택','체크한 업무만 만들고 나머지는 건너뜁니다.');
+    const items=el('div','missed-items');items.setAttribute('role','group');items.setAttribute('aria-label','놓친 업무 목록');
+    const make=button('선택한 업무 만들기',()=>resolve('selected',[...items.querySelectorAll('input:checked')].map(n=>Number(n.value)),error));
+    make.classList.add('primary');make.disabled=true;
+    for(const row of rows){
+      const label=el('label'),check=el('input');check.type='checkbox';check.value=String(row.id);
+      const date=new Date(row.fire_at).toLocaleString('ko-KR',{year:'numeric',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
+      const description=el('span');description.append(el('span','',row.title),el('small','',date));label.append(check,description);items.append(label);
+    }
+    items.addEventListener('change',()=>{const selected=items.querySelectorAll('input:checked').length;make.disabled=!selected;make.textContent=selected?'선택한 업무 만들기('+selected+'건)':'선택한 업무 만들기';});
+    controls.append(button('뒤로',initial),make);body.append(items,error,controls);
+  }
+  initial();dialog.showModal();
+}
+async function refresh(){const version=++refreshVersion;const next=await call('state');if(version!==refreshVersion)return;state=next;render();maybeShowMissed();}
 document.addEventListener('copy',e=>{
   if(e.target.closest('input,textarea,[contenteditable="true"]'))return;
   const selection=window.getSelection();if(!selection||selection.isCollapsed||!e.clipboardData)return;

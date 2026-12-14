@@ -2,11 +2,19 @@
 
 포스트잇처럼 사용하는 Windows 로컬 TODO 앱. v0.4부터 Tauri 2 + Rust + SQLite와 Windows WebView2를 사용합니다. 화면은 기존 Vite + Vanilla JS/CSS를 유지합니다.
 
-[웹 사용 매뉴얼](https://baa-q.github.io/baaq-todo/) · [Windows 다운로드](https://github.com/baa-q/baaq-todo/releases/tag/v0.4.1)
+[웹 사용 매뉴얼](https://baa-q.github.io/baaq-todo/) · [Windows 다운로드](https://github.com/baa-q/baaq-todo/releases/latest)
 
 ## 실행
 
-`release/BAAQ-TODO-0.4.1-Portable.exe`는 무설치 실행 파일입니다. `BAAQ-TODO-0.4.1-Setup.exe`는 설치 프로그램입니다. 이전 버전이 실행 중이라면 트레이 메뉴에서 종료한 뒤 새 버전을 실행하세요.
+`release/BAAQ-TODO-0.5.1-Portable.exe`는 무설치 실행 파일입니다. `BAAQ-TODO-0.5.1-Setup.exe`는 설치 프로그램입니다. 이전 버전이 실행 중이라면 트레이 메뉴에서 종료한 뒤 새 버전을 실행하세요.
+
+### v0.5.0 · 글씨 크기와 반복 업무
+
+- 포스트잇 상단과 완료 이력에서 **매우 작게 · 작게 · 보통 · 크게 · 매우 크게**를 고를 수 있습니다. 업무 제목과 입력란에 바로 적용되고, 워크스페이스에 저장됩니다.
+- 업무의 **주기 설정**에서 매일, 매주, 매월(날짜 또는 몇 번째 요일), 분기(첫째~셋째 달의 날짜 또는 몇 번째 요일)를 설정하세요. 생성 시간, 다음 날짜와 제목이 미리 보입니다. 31일이나 다섯 번째 요일이 없는 달은 건너뜁니다.
+- 원본 업무에서 주기를 관리합니다. 생성된 카드의 완료·수정은 다음 회차에 영향을 주지 않습니다. 원본을 완료해도 반복은 유지되며, 주기를 해제하거나 원본을 삭제하면 중지합니다.
+- 앱이 트레이에서 실행 중이면 때가 된 업무가 한 건씩 만들어집니다. 다시 열었을 때 놓친 업무가 있다면 **다 만들기(건수) / 선택하기 / 건너뛰기** 중 고릅니다. **선택하기**에서만 날짜별 목록이 나타납니다. 체크하지 않은 항목은 건너뜁니다.
+- 기존 업무와 알림은 그대로이며, 새로 주기를 켠 업무만 반복됩니다. 설치 전에 트레이에서 기존 버전을 종료하세요.
 
 v0.4.1은 업무 수정 입력창을 전체 너비로 넓히고 저장·취소 버튼을 아래에 배치합니다. 좁은 창에서도 버튼이 줄바꿈되지 않으며 Enter 저장·Esc 취소 안내를 제공합니다.
 
@@ -74,6 +82,13 @@ npm run build
 `tests/database.test.cjs`는 업무 이동·정렬·완료 복원·영속 저장·삭제 및 입력 검증을 테스트합니다. `scripts/smoke.cjs`는 Playwright가 설치된 환경에서 실제 Electron 창을 이용해 주요 흐름과 재실행 복원을 검증합니다. `PLAYWRIGHT_MODULE`로 Playwright 모듈 경로, `STICKY_EXECUTABLE`로 패키징된 실행 파일을 지정할 수 있습니다. 테스트 데이터와 화면 캡처는 `.test-output/`에 생성됩니다. 드래그 자동 테스트는 창 사이 데이터와 drop 이벤트 처리를 검증하며, 실제 마우스로 창 사이를 끌어 놓는 동작은 별도 수동 확인 대상입니다.
 
 `tests/reminders.test.cjs`는 가상 시각으로 네 알림 시점, 누락 시점 병합, 중복 방지, 변경·해제, 완료·삭제, 실패 시 재시도를 검증합니다. `scripts/reminder-smoke.cjs`는 설정 UI와 실제 Windows 알림 호출 및 발송 기록을 확인합니다. 실행하면 테스트 알림 한 건이 실제로 표시됩니다. 빌드 도구의 하위 의존성 패치를 위해 `tar`, `minimatch` 버전을 overrides로 지정했습니다.
+
+
+## 공개 패치 체크리스트
+
+1. 앱 버전과 `docs/releases.json`의 최신 항목을 맞추고, 날짜와 사용자에게 보이는 변경 내용을 추가합니다. 공개하지 않은 빌드는 `public: false`로 기록합니다.
+2. 표준 Windows 빌드가 안내 페이지의 최신 버전·다운로드·버전별 변경 이력을 자동 갱신합니다. 문서만 수정했다면 `npm run release:notes`로 갱신합니다. `npm run release:check`로 누락을 확인합니다.
+3. `node scripts/release-notes.cjs --note`의 내용을 GitHub 릴리즈 설명으로 사용합니다. 같은 버전의 설치판과 무설치판을 올리고, 배포 후 [안내 페이지](https://baa-q.github.io/baaq-todo/#releases)의 내용과 다운로드를 확인합니다. 안내 페이지와 릴리즈 노트는 공개 패치에서 함께 갱신합니다.
 
 ## 지원 범위
 

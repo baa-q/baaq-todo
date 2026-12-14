@@ -20,3 +20,43 @@ body[data-color=slate] .due-badge.overdue{color:#ffb7a7}
 .reminder-controls .primary{background:var(--ink);color:var(--paper)}
 
 .task-actions{max-width:100%;flex-wrap:wrap;gap:3px}.task-actions .reminder-action{white-space:nowrap;padding:4px 7px;font-weight:600}
+
+/* Keep chrome compact; scale the same task text in both notes and history. */
+body[data-font-size=x-small]{--task-font:11px}
+body[data-font-size=small]{--task-font:12px}
+body[data-font-size=large]{--task-font:17px}
+body[data-font-size=x-large]{--task-font:20px}
+body .task .label,body .add-form input,body .editor input{font-size:var(--task-font,14px)}
+body .editor input{height:auto;min-height:40px;line-height:1.35}
+.font-size-select{max-width:95px;padding:2px 4px;font-size:11px;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:5px;align-self:center}
+.recurrence-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.recurrence-grid label{font-size:12px;min-width:0}
+.recurrence-grid select,.recurrence-grid input{display:block;width:100%;min-width:0;margin-top:5px;padding:7px 4px;border:1px solid var(--line);border-radius:6px;color:var(--ink);background:var(--paper)}
+.recurrence-preview{margin-top:13px;font-size:12px;line-height:1.55;padding:9px;background:var(--line);border-radius:6px;overflow-wrap:anywhere}
+.recurrence-badge{font-size:10px;color:var(--muted)}
+.task-actions .recurrence-action{white-space:nowrap;padding:4px 5px;font-weight:600}
+body:not([data-font-size]) .add-form input,body[data-font-size=normal] .add-form input{font-size:13px}
+
+.missed-items{max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.missed-items label{display:flex;align-items:flex-start;gap:7px;padding:8px;font-size:12px;overflow-wrap:anywhere}
+.missed-items label+label{border-top:1px solid var(--line)}
+.missed-items input{accent-color:var(--accent)}
+.missed-items small{display:block;color:var(--muted);margin-top:3px}
+
+/* Compact modes save vertical space; large modes give text more room. */
+body[data-font-size=x-small]{--density:.68;--task-leading:1.35}
+body[data-font-size=small]{--density:.83;--task-leading:1.48}
+body[data-font-size=large]{--density:1.17;--task-leading:1.74}
+body[data-font-size=x-large]{--density:1.34;--task-leading:1.82}
+body:not([data-font-size=normal]) .heading{padding-top:calc(14px * var(--density,1));padding-bottom:calc(17px * var(--density,1))}
+body .task{padding-block:calc(11px * var(--density,1))}
+body .task .label{line-height:var(--task-leading,1.65)}
+body .task-section .list{min-height:calc(38px * var(--density,1))}
+body .task-section .section-label{margin-top:calc(12px * var(--density,1));margin-bottom:calc(5px * var(--density,1))}
+body .task-section+.task-section{margin-top:calc(12px * var(--density,1));padding-top:calc(5px * var(--density,1))}
+body .task-section .empty{padding-block:calc(12px * var(--density,1))}
+body .task-section .add-form{padding-block:calc(7px * var(--density,1))}
+body .editor{gap:calc(10px * var(--density,1));padding:calc(12px * var(--density,1))}
+body .editor input{min-height:calc(40px * var(--density,1));padding-block:calc(9px * var(--density,1))}
+body .history .date-label{margin-top:calc(25px * var(--density,1));margin-bottom:calc(8px * var(--density,1))}
+body:is([data-font-size=x-small],[data-font-size=small]) .shell .task:not(:hover):not(:focus-within) .task-actions{display:none}

@@ -16,4 +16,5 @@ if(command==='build'){
   const installer=path.join(dir,`${pkg.productName}_${pkg.version}_x64-setup.exe`);
   if(!fs.existsSync(installer))throw Error(`Current-version installer was not generated: ${installer}`);
   fs.copyFileSync(installer,path.join(root,`release/BAAQ-TODO-${pkg.version}-Setup.exe`));
+  run([path.join(root,'scripts/release-notes.cjs'),'--from-build']);
 }

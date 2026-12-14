@@ -1,6 +1,6 @@
 {
   "name": "baaq-sticky-todo",
-  "version": "0.4.1",
+  "version": "0.5.1",
   "description": "Local desktop sticky notes for your daily tasks",
   "author": "BAAQ",
   "private": true,
@@ -14,7 +14,9 @@
     "build:electron": "vite build && electron-builder --win --x64",
     "dev:electron": "node scripts/dev.cjs",
     "start:electron": "electron .",
-    "test:rust": "node scripts/rust-test.cjs"
+    "test:rust": "node scripts/rust-test.cjs",
+    "release:notes": "node scripts/release-notes.cjs",
+    "release:check": "node scripts/release-notes.cjs --check"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.13.0",

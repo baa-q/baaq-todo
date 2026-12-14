@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod db;
+mod recurrence;
 #[cfg(test)] mod tests;
 use db::{Result, Workspace, string};
 use serde_json::{json, Value};
@@ -63,6 +64,7 @@ fn activate(app:&tauri::AppHandle,folder:&Path)->Result<()> {
     let canonical=dunce::canonicalize(folder).map_err(err)?;
     if with_workspace(app,|db|Ok(db.folder==canonical)).unwrap_or(false){show_all(app);return Ok(())}
     let next=Workspace::open(&canonical)?;
+    next.tick_recurrence(&chrono::Local,None,db::now())?;
     let config=config_path(app)?;std::fs::create_dir_all(config.parent().unwrap()).map_err(err)?;
     let tmp=config.with_extension("tmp");std::fs::write(&tmp,serde_json::to_vec(&json!({"folder":canonical})).map_err(err)?).map_err(err)?;
     // Windows rename replaces a file atomically through MoveFileEx in std.
@@ -127,7 +129,7 @@ async fn sticky_call(app:tauri::AppHandle,window:tauri::WebviewWindow,action:Str
                 app.clipboard().write_text(titles.join("\r\n")).map_err(err)?;return Ok(json!(titles.len()));
             },
             "note:update"=>{with_workspace(&app,|db|db.action(&action,p))?;let n=with_workspace(&app,|db|db.note(string(p,"id")?))?;if let Some(w)=app.get_webview_window(&format!("note-{}",string(p,"id")?)){w.set_always_on_top(n["pinned"]==1).map_err(err)?;}},
-            _=>{let result=with_workspace(&app,|db|db.action(&action,p))?;if action!="state"{let _=app.emit("sticky:changed",());}return Ok(result);}
+            _=>{let result=with_workspace(&app,|db|db.action(&action,p))?;if action!="state" && action!="recurrence:preview" && action!="recurrence:missed-list"{let _=app.emit("sticky:changed",());}return Ok(result);}
         }
         let _=app.emit("sticky:changed",());Ok(Value::Null)
     })();
@@ -159,7 +161,13 @@ fn main(){
             let app=app.handle().clone();std::thread::spawn(move||{
                 let result=if let Some(folder)=startup_folder(&app){activate(&app,&folder).map(|_|true)}else{choose(&app)};
                 match result{Ok(true)=>{},Ok(false)=>{app.exit(0);return},Err(e)=>{problem(&app,e);}}
-                loop{std::thread::sleep(Duration::from_secs(1));if let Err(e)=reminder_tick(&app){eprintln!("Reminder: {e}");if let Ok(mut next)=app.state::<Store>().next_alert.lock(){*next=db::now()+30000;}}}
+                let mut prev=Some(db::now());
+                loop{std::thread::sleep(Duration::from_secs(1)); let time=db::now();
+                    if !app.state::<Store>().switching.load(Ordering::SeqCst){
+                        match with_workspace(&app,|database|database.tick_recurrence(&chrono::Local,prev,time)){
+                            Ok((_,changed))=>{if changed{let _=app.emit("sticky:changed",());}}, Err(e)=>eprintln!("Recurrence: {e}"),
+                        }
+                    } prev=Some(time); if let Err(e)=reminder_tick(&app){eprintln!("Reminder: {e}");if let Ok(mut next)=app.state::<Store>().next_alert.lock(){*next=db::now()+30000;}}}
             });Ok(())
         })
         .build(tauri::generate_context!()).expect("BAAQ-TODO 시작 실패")

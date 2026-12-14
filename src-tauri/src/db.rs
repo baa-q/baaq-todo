@@ -26,14 +26,14 @@ impl Workspace {
         let count:i64=w.db.query_row("SELECT count(*) FROM notes",[],|r|r.get(0)).map_err(err)?;
         if count>0 {w.backup()?;}
         if count==0 { for (title,color) in [("오늘 할 일","sage"),("할 일","slate")] {w.exec("INSERT INTO notes(id,title,color) VALUES(?,?,?)",params![id(),title,color])?;} }
-        w.migrate()?; Ok(w)
+        w.migrate()?; w.init_recurrence()?; Ok(w)
     }
     pub fn backup(&self) -> Result<()> {
         let path=self.folder.join("workspace.before-tauri.db");
         if !path.exists() { self.db.backup(rusqlite::MAIN_DB,&path,None).map_err(err)?; }
         Ok(())
     }
-    fn transaction<T>(&self, f: impl FnOnce()->Result<T>) -> Result<T> {
+    pub(crate) fn transaction<T>(&self, f: impl FnOnce()->Result<T>) -> Result<T> {
         self.db.execute_batch("BEGIN IMMEDIATE").map_err(err)?;
         match f(){Ok(v)=>{if let Err(e)=self.db.execute_batch("COMMIT"){let _=self.db.execute_batch("ROLLBACK");return Err(err(e));}Ok(v)},Err(e)=>{let _=self.db.execute_batch("ROLLBACK");Err(e)}}
     }
@@ -43,10 +43,10 @@ impl Workspace {
         let rows=stmt.query_map(args,|row|{let mut object=Map::new();for (i,name) in names.iter().enumerate(){let value=match row.get_ref(i)? {ValueRef::Null=>Value::Null,ValueRef::Integer(n)=>json!(n),ValueRef::Real(n)=>json!(n),ValueRef::Text(s)=>json!(String::from_utf8_lossy(s)),ValueRef::Blob(_)=>Value::Null};object.insert(name.clone(),value);}Ok(Value::Object(object))}).map_err(err)?;
         rows.collect::<std::result::Result<Vec<_>,_>>().map_err(err)
     }
-    fn exec(&self, sql:&str, args:impl Params)->Result<()> {self.db.execute(sql,args).map(|_|()).map_err(err)}
+    pub(crate) fn exec(&self, sql:&str, args:impl Params)->Result<()> {self.db.execute(sql,args).map(|_|()).map_err(err)}
     pub fn note(&self, id:&str)->Result<Value>{self.rows("SELECT * FROM notes WHERE id=?",[id])?.into_iter().next().ok_or("포스트잇을 찾을 수 없습니다.".into())}
     pub fn task(&self, id:&str)->Result<Value>{self.rows("SELECT * FROM tasks WHERE id=?",[id])?.into_iter().next().ok_or("업무를 찾을 수 없습니다.".into())}
-    pub fn state(&self)->Result<Value>{Ok(json!({"folder":self.folder.to_string_lossy(),"notes":self.rows("SELECT * FROM notes ORDER BY rowid",[])?,"tasks":self.rows("SELECT * FROM tasks ORDER BY position,created_at",[])?}))}
+    pub fn state(&self)->Result<Value>{Ok(json!({"folder":self.folder.to_string_lossy(),"fontSize":self.font_size()?,"recurrences":self.list_recurrence()?,"missed":self.missed_summary()?,"notes":self.rows("SELECT * FROM notes ORDER BY rowid",[])?,"tasks":self.rows("SELECT * FROM tasks ORDER BY position,created_at",[])?}))}
     fn migrate(&self)->Result<()> {
         let version:i64=self.db.query_row("PRAGMA user_version",[],|r|r.get(0)).map_err(err)?;
         if version>2 {return Err("더 새로운 버전의 업무 데이터입니다.".into());}
@@ -119,6 +119,10 @@ impl Workspace {
     pub fn action(&self,action:&str,p:&Value)->Result<Value>{
         match action {
             "state"=>return self.state(),
+            "recurrence:missed-list"=>return Ok(json!(self.missed_list(p["through"].as_i64().ok_or("놓친 업무 목록을 다시 열어주세요.")?)?)),
+            "recurrence:missed-resolve"=>return Ok(json!(self.missed_resolve(p)?)),
+            "preferences:font"=>self.font_size_set(string(p,"size")?)?,
+            "recurrence:preview"|"recurrence:save"|"recurrence:remove"=>return self.recurrence_action(action,p),
             "task:add"=>return Ok(json!(self.add(string(p,"noteId")?,string(p,"title")?,p["section"].as_str())?)),
             "task:edit"=>{self.task(string(p,"id")?)?;self.exec("UPDATE tasks SET title=? WHERE id=?",params![text(string(p,"title")?)?,string(p,"id")?])?;},
             "task:delete"=>{self.task(string(p,"id")?)?;self.exec("DELETE FROM tasks WHERE id=?",[string(p,"id")?])?;},
