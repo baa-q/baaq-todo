@@ -52,6 +52,14 @@ fn open_notes(app:&tauri::AppHandle)->Result<()> {
         window_events(&window,Some(key.into()));
     } Ok(())
 }
+fn recurring_settings(app:&tauri::AppHandle)->Result<()> {
+    if let Some(w)=app.get_webview_window("recurring-settings"){w.show().map_err(err)?;w.set_focus().map_err(err)?;return Ok(())}
+    let w=WebviewWindowBuilder::new(app,"recurring-settings",WebviewUrl::App("index.html?view=recurring".into()))
+        .title("주기적인 · BAAQ-TODO").inner_size(430.0,460.0).min_inner_size(320.0,300.0).disable_drag_drop_handler()
+        .on_navigation(|url|matches!(url.host_str(),Some("tauri.localhost")|Some("localhost"))||url.scheme()=="tauri")
+        .build().map_err(err)?;
+    window_events(&w,None);Ok(())
+}
 fn history(app:&tauri::AppHandle)->Result<()> {
     if let Some(w)=app.get_webview_window("history"){w.show().map_err(err)?;w.set_focus().map_err(err)?;return Ok(())}
     let w=WebviewWindowBuilder::new(app,"history",WebviewUrl::App("index.html?view=history".into()))
@@ -120,6 +128,7 @@ async fn sticky_call(app:tauri::AppHandle,window:tauri::WebviewWindow,action:Str
         match action.as_str(){
             "window:hide"=>{window.hide().map_err(err)?;},
             "history"=>{history(&app)?;},
+            "recurring:open"=>{recurring_settings(&app)?;},
             "workspace"=>{choose(&app)?;},
             "notification:test"=>test_notification(&app)?,
             "dialog:confirm"=>{return Ok(json!(app.dialog().message(string(p,"message")?).title("BAAQ-TODO").buttons(tauri_plugin_dialog::MessageDialogButtons::OkCancelCustom("삭제".into(),"취소".into())).blocking_show()));},
@@ -129,7 +138,7 @@ async fn sticky_call(app:tauri::AppHandle,window:tauri::WebviewWindow,action:Str
                 app.clipboard().write_text(titles.join("\r\n")).map_err(err)?;return Ok(json!(titles.len()));
             },
             "note:update"=>{with_workspace(&app,|db|db.action(&action,p))?;let n=with_workspace(&app,|db|db.note(string(p,"id")?))?;if let Some(w)=app.get_webview_window(&format!("note-{}",string(p,"id")?)){w.set_always_on_top(n["pinned"]==1).map_err(err)?;}},
-            _=>{let result=with_workspace(&app,|db|db.action(&action,p))?;if action!="state" && action!="recurrence:preview" && action!="recurrence:missed-list"{let _=app.emit("sticky:changed",());}return Ok(result);}
+            _=>{let result=with_workspace(&app,|db|db.action(&action,p))?;if action!="state" && action!="recurrence:preview" && action!="recurrence:preview-new" && action!="recurrence:missed-list"{let _=app.emit("sticky:changed",());}return Ok(result);}
         }
         let _=app.emit("sticky:changed",());Ok(Value::Null)
     })();
@@ -143,20 +152,22 @@ fn startup_folder(app:&tauri::AppHandle)->Option<PathBuf>{
     candidates.into_iter().find_map(|p|{let content=std::fs::read(p).ok()?;let value:Value=serde_json::from_slice(&content).ok()?;let path=PathBuf::from(value["folder"].as_str()?);path.join("workspace.db").exists().then_some(path)})
 }
 fn main(){
-    tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app,_,_|show_all(app)))
-        .plugin(tauri_plugin_dialog::init()).plugin(tauri_plugin_clipboard_manager::init())
+    let builder=tauri::Builder::default();
+    // An isolated test workspace must not attach to the user's already running instance.
+    let builder=if std::env::var_os("BAAQ_TEST_WORKSPACE").is_some(){builder}
+        else{builder.plugin(tauri_plugin_single_instance::init(|app,_,_|show_all(app)))};
+    builder.plugin(tauri_plugin_dialog::init()).plugin(tauri_plugin_clipboard_manager::init())
         .manage(Store{workspace:Mutex::new(None),switching:AtomicBool::new(false),next_alert:Mutex::new(0)})
         .invoke_handler(tauri::generate_handler![sticky_call])
         .setup(|app|{
             use tauri::{menu::{Menu,MenuItem},tray::{TrayIconBuilder,TrayIconEvent}};
             let handle=app.handle();
-            let items=[("show","모든 포스트잇 보이기"),("hide","모든 포스트잇 숨기기"),("history","완료 이력"),("test","알림 테스트"),("workspace","워크스페이스 열기 / 만들기"),("quit","종료")].into_iter().map(|(id,label)|MenuItem::with_id(handle,id,label,true,None::<&str>)).collect::<std::result::Result<Vec<_>,_>>()?;
+            let items=[("show","모든 포스트잇 보이기"),("hide","모든 포스트잇 숨기기"),("history","완료 이력"),("recurring","주기적인"),("test","알림 테스트"),("workspace","워크스페이스 열기 / 만들기"),("quit","종료")].into_iter().map(|(id,label)|MenuItem::with_id(handle,id,label,true,None::<&str>)).collect::<std::result::Result<Vec<_>,_>>()?;
             let refs=items.iter().map(|i|i as &dyn tauri::menu::IsMenuItem<_>).collect::<Vec<_>>();let menu=Menu::with_items(handle,&refs)?;
             TrayIconBuilder::new().icon(app.default_window_icon().unwrap().clone()).tooltip("BAAQ-TODO").menu(&menu).show_menu_on_left_click(false)
                 .on_tray_icon_event(|tray,event|{if matches!(event,TrayIconEvent::DoubleClick{..}){show_all(tray.app_handle());}})
                 .on_menu_event(|app,event|{let app=app.clone();let id=event.id().as_ref().to_string();std::thread::spawn(move||{
-                    let result=match id.as_str(){"show"=>{show_all(&app);Ok(())},"hide"=>{for (label,w) in app.webview_windows(){if label.starts_with("note-"){let _=w.hide();}}Ok(())},"history"=>history(&app),"test"=>test_notification(&app),"workspace"=>choose(&app).map(|_|()),"quit"=>{app.exit(0);Ok(())},_=>Ok(())};if let Err(e)=result{problem(&app,e);}
+                    let result=match id.as_str(){"show"=>{show_all(&app);Ok(())},"hide"=>{for (label,w) in app.webview_windows(){if label.starts_with("note-"){let _=w.hide();}}Ok(())},"history"=>history(&app),"recurring"=>recurring_settings(&app),"test"=>test_notification(&app),"workspace"=>choose(&app).map(|_|()),"quit"=>{app.exit(0);Ok(())},_=>Ok(())};if let Err(e)=result{problem(&app,e);}
                 });}).build(app)?;
             let app=app.handle().clone();std::thread::spawn(move||{
                 let result=if let Some(folder)=startup_folder(&app){activate(&app,&folder).map(|_|true)}else{choose(&app)};
