@@ -29,7 +29,7 @@ body[data-font-size=x-large]{--task-font:20px}
 body .task .label,body .add-form input,body .editor input{font-size:var(--task-font,14px)}
 body .editor input{height:auto;min-height:40px;line-height:1.35}
 .font-size-select{max-width:95px;padding:2px 4px;font-size:11px;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:5px;align-self:center}
-.recurrence-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.recurrence-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px 12px}
 .recurrence-grid label{font-size:12px;min-width:0}
 .recurrence-grid select,.recurrence-grid input{display:block;width:100%;min-width:0;margin-top:5px;padding:7px 4px;border:1px solid var(--line);border-radius:6px;color:var(--ink);background:var(--paper)}
 .recurrence-preview{margin-top:13px;font-size:12px;line-height:1.55;padding:9px;background:var(--line);border-radius:6px;overflow-wrap:anywhere}
