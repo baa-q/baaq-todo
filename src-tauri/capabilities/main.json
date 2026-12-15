@@ -1,6 +1,6 @@
 {
   "identifier": "main",
   "description": "Local task windows can receive changes and drag their title bars.",
-  "windows": ["note-*", "history"],
+  "windows": ["note-*", "history", "recurring-settings"],
   "permissions": ["core:event:allow-listen", "core:event:allow-unlisten", "core:window:allow-start-dragging"]
 }

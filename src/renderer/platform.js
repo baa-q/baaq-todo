@@ -8,8 +8,8 @@ if(tauri){
     if(event.button===0&&event.target.closest('.bar')&&!event.target.closest('button,input,select'))tauri.window.getCurrentWindow().startDragging();
   });
 }
-export async function confirmDelete(){
-  if(!tauri)return window.confirm('이 업무를 삭제할까요?');
-  const result=await window.sticky.call('dialog:confirm',{message:'이 업무를 삭제할까요?'});
+export async function confirmDelete(message='이 업무를 삭제할까요?'){
+  if(!tauri)return window.confirm(message);
+  const result=await window.sticky.call('dialog:confirm',{message});
   return result.ok&&result.value;
 }

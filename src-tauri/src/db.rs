@@ -10,7 +10,7 @@ pub fn now() -> i64 { Utc::now().timestamp_millis() }
 fn iso() -> String { Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true) }
 fn id() -> String { Uuid::new_v4().to_string() }
 pub fn string<'a>(p: &'a Value, key: &str) -> Result<&'a str> { p[key].as_str().ok_or_else(|| format!("잘못된 입력: {key}")) }
-fn text(s: &str) -> Result<&str> { let s=s.trim(); if s.is_empty() || s.encode_utf16().count()>1000 {Err("1~1000자 이내로 입력해주세요.".into())} else {Ok(s)} }
+pub(crate) fn text(s: &str) -> Result<&str> { let s=s.trim(); if s.is_empty() || s.encode_utf16().count()>1000 {Err("1~1000자 이내로 입력해주세요.".into())} else {Ok(s)} }
 pub struct Workspace { pub folder: PathBuf, pub db: Connection }
 impl Workspace {
     pub fn open(folder: &Path) -> Result<Self> {
@@ -122,7 +122,7 @@ impl Workspace {
             "recurrence:missed-list"=>return Ok(json!(self.missed_list(p["through"].as_i64().ok_or("놓친 업무 목록을 다시 열어주세요.")?)?)),
             "recurrence:missed-resolve"=>return Ok(json!(self.missed_resolve(p)?)),
             "preferences:font"=>self.font_size_set(string(p,"size")?)?,
-            "recurrence:preview"|"recurrence:save"|"recurrence:remove"=>return self.recurrence_action(action,p),
+            "recurrence:preview"|"recurrence:save"|"recurrence:remove"|"recurrence:create-next"|"recurrence:preview-new"|"recurrence:add"|"recurrence:move"=>return self.recurrence_action(action,p),
             "task:add"=>return Ok(json!(self.add(string(p,"noteId")?,string(p,"title")?,p["section"].as_str())?)),
             "task:edit"=>{self.task(string(p,"id")?)?;self.exec("UPDATE tasks SET title=? WHERE id=?",params![text(string(p,"title")?)?,string(p,"id")?])?;},
             "task:delete"=>{self.task(string(p,"id")?)?;self.exec("DELETE FROM tasks WHERE id=?",[string(p,"id")?])?;},

@@ -33,7 +33,8 @@ if(process.argv.includes('--note')){
  if(!note?.public)fail('공개 릴리즈 노트를 찾을 수 없습니다.');
  const prior=manifest[manifest.indexOf(note)+1];
  const intro=['## '+note.title,'',...note.highlights.map(x=>'- '+x)];
- if(prior&&!prior.public){intro.push('','### 함께 포함된 v'+prior.version+' 변경 사항','',...prior.highlights.map(x=>'- '+x));}
+ const additional=prior&&!prior.public?prior.highlights.filter(x=>!note.highlights.includes(x)):[];
+ if(additional.length){intro.push('','### 함께 포함된 v'+prior.version+' 변경 사항','',...additional.map(x=>'- '+x));}
  console.log([...intro,'','[사용 안내 및 버전 이력](https://baa-q.github.io/baaq-todo/#releases)'].join('\n'));process.exit(0);
 }
 const history=manifest.map((n,i)=>[
