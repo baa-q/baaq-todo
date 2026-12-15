@@ -37,10 +37,10 @@ if(process.argv.includes('--note')){
  if(additional.length){intro.push('','### 함께 포함된 v'+prior.version+' 변경 사항','',...additional.map(x=>'- '+x));}
  console.log([...intro,'','[사용 안내 및 버전 이력](https://baa-q.github.io/baaq-todo/#releases)'].join('\n'));process.exit(0);
 }
-const history=manifest.map((n,i)=>[
+const history=manifest.filter(n=>n.public).map((n,i)=>[
  '<article class="change-entry" id="v'+esc(n.version)+'">',
- '<div class="change-meta"><strong>v'+esc(n.version)+'</strong><time datetime="'+esc(n.date)+'">'+esc(n.date.replace(/-/g,'.'))+'</time>'+(!i?'<span>최신</span>':!n.public?'<span>내부 빌드</span>':'')+'</div>',
- '<div><h3>'+esc(n.title)+'</h3><ul>'+n.highlights.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul>'+(n.public?'<a class="change-link" href="'+releaseLink(n.version)+'">GitHub 릴리즈 보기</a>':'')+'</div>',
+ '<div class="change-meta"><strong>v'+esc(n.version)+'</strong><time datetime="'+esc(n.date)+'">'+esc(n.date.replace(/-/g,'.'))+'</time>'+(!i?'<span>최신</span>':'')+'</div>',
+ '<div><h3><a href="'+releaseLink(n.version)+'">'+esc(n.guideTitle??n.title)+'</a></h3></div>',
  '</article>'
 ].join('\n')).join('\n');
 const fields={version:'v'+version,portableSize:mb(latest.portableBytes),setupSize:mb(latest.setupBytes),releaseUrl:releaseLink(version),portableUrl:download(version,'Portable'),setupUrl:download(version,'Setup'),history};
